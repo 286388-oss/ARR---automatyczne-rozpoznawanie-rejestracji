@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Ochrony - ALPR</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            color: #00d2ff;
+        }
+        .wideo-kontener {
+            border: 3px solid #333;
+            border-radius: 10px;
+            overflow: hidden;
+            display: inline-block;
+            margin-bottom: 20px;
+            box-shadow: 0px 0px 20px rgba(0, 210, 255, 0.2);
+        }
+        .wideo-kontener img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+        #pasek-statusu {
+            padding: 15px 30px;
+            font-size: 24px;
+            font-weight: bold;
+            border-radius: 8px;
+            display: inline-block;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        .status-info { background-color: #333333; color: #aaaaaa; }
+        .status-ok { background-color: #1b5e20; color: #a5d6a7; box-shadow: 0px 0px 15px #4caf50; }
+        .status-alarm { background-color: #b71c1c; color: #ffffff; box-shadow: 0px 0px 25px #f44336; animation: pulsowanie 1s infinite; }
+        
+        /* Styl dla tabeli historii */
+        table.historia {
+            width: 80%;
+            max-width: 600px;
+            margin: 0 auto;
+            border-collapse: collapse;
+            background-color: #1e1e1e;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        table.historia th, table.historia td {
+            padding: 12px;
+            border-bottom: 1px solid #333;
+        }
+        table.historia th {
+            background-color: #333;
+            color: #00d2ff;
+        }
+        .row-ok { color: #a5d6a7; }
+        .row-alarm { color: #ff5252; font-weight: bold; }
+        .procent-badge {
+            background: #444;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        @keyframes pulsowanie {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🔒 System Rozpoznawania Pojazdów</h1>
+    
+    <div class="wideo-kontener">
+        <img src="{{ url_for('video_feed') }}" alt="Podgląd kamery na żywo">
+    </div>
+
+    <br>
+    
+    <div id="pasek-statusu" class="status-info">
+        Ładowanie systemu AI...
+    </div>
+
+    <h2>Historia odczytów (10 ostatnich)</h2>
+    <table class="historia">
+        <thead>
+            <tr>
+                <th>Czas</th>
+                <th>Tablica</th>
+                <th>Zgodność</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="tabela-historii">
+            </tbody>
+    </table>
+
+    <script>
+        function sprawdzStatus() {
+            fetch('/status')
+                .then(response => response.json())
+                .then(dane => {
+                    // 1. ZARZĄDZANIE GŁÓWNYM PASKIEM STATUSU
+                    const pasek = document.getElementById('pasek-statusu');
+                    
+                    let tekstStatusu = dane.aktualny.wiadomosc;
+                    if (dane.aktualny.procent && dane.aktualny.procent !== "") {
+                        tekstStatusu += ` [Pewność: ${dane.aktualny.procent}]`;
+                    }
+                    pasek.innerText = tekstStatusu;
+                    
+                    pasek.className = ""; 
+                    if (dane.aktualny.typ === "alarm") {
+                        pasek.classList.add("status-alarm");
+                    } else if (dane.aktualny.typ === "ok") {
+                        pasek.classList.add("status-ok");
+                    } else {
+                        pasek.classList.add("status-info");
+                    }
+
+                    // 2. ZARZĄDZANIE TABELĄ HISTORII
+                    const tbody = document.getElementById('tabela-historii');
+                    tbody.innerHTML = ''; // Czyścimy starą zawartość
+                    
+                    dane.historia.forEach(auto => {
+                        const wiersz = document.createElement('tr');
+                        
+                        // Kolorowanie wiersza w zależności od statusu
+                        if (auto.typ === 'alarm') wiersz.classList.add('row-alarm');
+                        else wiersz.classList.add('row-ok');
+
+                        // Tworzenie etykiety statusu (Swój vs Obcy)
+                        const statusTekst = auto.typ === 'alarm' ? 'OBCY' : 'SWÓJ';
+
+                        wiersz.innerHTML = `
+                            <td>${auto.czas}</td>
+                            <td>${auto.tablica}</td>
+                            <td><span class="procent-badge">${auto.procent}</span></td>
+                            <td>${statusTekst}</td>
+                        `;
+                        tbody.appendChild(wiersz);
+                    });
+                })
+                .catch(err => console.log("Błąd połączenia z serwerem."));
+        }
+
+        setInterval(sprawdzStatus, 1000);
+    </script>
+
+</body>
+</html>
